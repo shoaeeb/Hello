@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  walletAddress String    @unique
+  nonce         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  balances      Balance[]
+  orders        Order[]
+  deposits      Deposit[]
+}
+
+model Market {
+  id             String    @id @default(uuid())
+  question       String
+  description    String?
+  resolutionDate DateTime
+  isResolved     Boolean   @default(false)
+  outcome        String?   // "YES" or "NO"
+  category       String?
+  imageUrl       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  orders         Order[]
+  trades         Trade[]
+  contractId     String?   // On-chain market ID
+}
+
+model Balance {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usdcAmount Float    @default(0.0)
+  yesShares  Float    @default(0.0)
+  noShares   Float    @default(0.0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId])
+}
+
+enum OrderType {
+  BUY
+  SELL
+}
+
+enum OrderSide {
+  YES
+  NO
+}
+
+enum OrderStatus {
+  PENDING
+  FILLED
+  PARTIALLY_FILLED
+  CANCELLED
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  marketId    String
+  market      Market      @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  orderType   OrderType
+  side        OrderSide
+  price       Float       // Price per share (0.00 - 1.00)
+  quantity    Float       // Number of shares
+  filledQty   Float       @default(0.0)
+  status      OrderStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  fills       Fill[]
+}
+
+model Trade {
+  id        String   @id @default(uuid())
+  marketId  String
+  market    Market   @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  buyerId   String
+  sellerId  String
+  price     Float
+  quantity  Float
+  side      OrderSide // YES or NO
+  createdAt DateTime @default(now())
+}
+
+model Fill {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tradeId   String
+  price     Float
+  quantity  Float
+  createdAt DateTime @default(now())
+}
+
+model Deposit {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount       Float
+  txHash       String   @unique
+  blockNumber  Int
+  timestamp    DateTime @default(now())
+  isProcessed  Boolean  @default(false)
+}
